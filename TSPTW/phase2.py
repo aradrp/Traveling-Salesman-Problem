@@ -53,7 +53,15 @@ def forward_check(
     # Tip: Also check whether returning to depot (0) after visiting any single
     #      remaining node k is feasible: max(l_k, current_time + d(curr, k)) + d(k, 0) <= u_0.
     # =========================================================================
-    raise NotImplementedError("TODO [Phase 2]: Implement forward_check in phase2.py")
+    windows = instance.time_windows
+    distances = instance.dist_matrix
+    depot_due = windows[0][1]
+    for node in unvisited:
+        opening, due = windows[node]
+        start = max(opening, current_time + distances[current_node][node])
+        if start > due + 1e-6 or start + distances[node][0] > depot_due + 1e-6:
+            return False
+    return True
 
 
 def order_candidates_mrv(
@@ -85,7 +93,16 @@ def order_candidates_mrv(
     # =========================================================================
     # TODO [Phase 2 - Part B]: Filter reachable unvisited nodes and sort by Slack / MRV.
     # =========================================================================
-    raise NotImplementedError("TODO [Phase 2]: Implement order_candidates_mrv in phase2.py")
+    distance_row = instance.dist_matrix[current_node]
+    candidates = []
+    for node in unvisited:
+        opening, due = instance.time_windows[node]
+        travel = distance_row[node]
+        start = max(opening, current_time + travel)
+        if start <= due + 1e-6:
+            candidates.append((max(0.0, due - start), travel, node))
+    candidates.sort()
+    return [node for _, _, node in candidates]
 
 
 def solve_csp_backtracking(
@@ -130,7 +147,50 @@ def solve_csp_backtracking(
     #            Prune immediately if False!
     #          * Recurse; if a complete valid tour is returned, propagate it up immediately.
     # =========================================================================
-    raise NotImplementedError("TODO [Phase 2]: Implement solve_csp_backtracking in phase2.py")
+    windows = instance.time_windows
+    distances = instance.dist_matrix
+    depot_open, depot_due = windows[0]
+    deadline = start_time + time_limit
+    tour = [0]
+    unvisited = set(range(1, instance.num_nodes))
+    failed_at = {}
+
+    def search(current_node, current_time):
+        if time.process_time() >= deadline:
+            return False
+        if not unvisited:
+            return current_time + distances[current_node][0] <= depot_due + 1e-6
+
+        # A later arrival cannot rescue an exhausted state with the same remaining nodes.
+        state = current_node, frozenset(unvisited)
+        if current_time >= failed_at.get(state, float("inf")):
+            return False
+        distance_row = distances[current_node]
+        if use_mrv:
+            candidates = order_candidates_mrv(instance, current_node, current_time, unvisited)
+        else:
+            candidates = sorted(node for node in unvisited
+                                if current_time + distance_row[node] <= windows[node][1] + 1e-6)
+
+        for node in candidates:
+            if time.process_time() >= deadline:
+                return False
+            next_time = max(windows[node][0], current_time + distance_row[node])
+            unvisited.remove(node)
+            if not use_fc or forward_check(instance, node, next_time, unvisited):
+                tour.append(node)
+                if search(node, next_time):
+                    return True
+                tour.pop()
+            unvisited.add(node)
+
+        if time.process_time() < deadline:
+            failed_at[state] = current_time
+        return False
+
+    if depot_open <= depot_due + 1e-6 and search(0, depot_open) and time.process_time() < deadline:
+        return tour + [0]
+    return []
 
 
 def main():

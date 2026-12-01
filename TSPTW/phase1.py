@@ -53,7 +53,30 @@ def solve_greedy_c(instance: TSPTWInstance, time_limit: float = DEFAULT_TIME_LIM
     #   - Remember: depot is node 0; customers are nodes 1 .. instance.num_nodes - 1.
     #   - Do NOT use external solvers.
     # =========================================================================
-    raise NotImplementedError("TODO [Phase 1]: Implement solve_greedy_c in phase1.py")
+    windows = instance.time_windows
+    distances = instance.dist_matrix
+    current_node, current_time = 0, windows[0][0]
+    tour = [0]
+    unvisited = set(range(1, instance.num_nodes))
+
+    while unvisited:
+        candidates = []
+        for node in unvisited:
+            arrival = current_time + distances[current_node][node]
+            due = windows[node][1]
+            if arrival <= due + 1e-6:
+                candidates.append((due, arrival, node))
+        if not candidates:
+            return tour
+
+        _, arrival, node = min(candidates)
+        current_time = max(windows[node][0], arrival)
+        current_node = node
+        tour.append(node)
+        unvisited.remove(node)
+
+    tour.append(0)
+    return tour
 
 
 def inspect_greedy_trap(instance: TSPTWInstance) -> None:
