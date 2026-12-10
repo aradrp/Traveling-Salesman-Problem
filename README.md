@@ -1,6 +1,6 @@
-# TSPTW: Greedy, CSP and Local Search (Phases 1–3)
+# Traveling Salesman Problem with Time Windows
 
-Phases 1–3 of the Artificial Intelligence course project at the University of Guilan cover the **Traveling Salesman Problem with Time Windows** (TSPTW) with 50 customers and one depot.
+The University of Guilan Artificial Intelligence course project solves the **Traveling Salesman Problem with Time Windows** (TSPTW) with 50 customers and one depot.
 
 The full assignment (in Persian) is in [`TSPTW.pdf`](TSPTW.pdf), and the original starter kit instructions are in [`TSPTW/README.md`](TSPTW/README.md).
 
@@ -11,6 +11,7 @@ The full assignment (in Persian) is in [`TSPTW.pdf`](TSPTW.pdf), and the origina
 | 1 | [`TSPTW/phase1.py`](TSPTW/phase1.py) | Greedy-C earliest-deadline heuristic, with a diagnostic of the "greedy trap" dead ends |
 | 2 | [`TSPTW/phase2.py`](TSPTW/phase2.py) | CSP backtracking with forward checking and MRV / slack-based ordering |
 | 3 | [`TSPTW/phase3.py`](TSPTW/phase3.py) | Feasible local search with Relocate, Swap, 2-Opt, Hill Climbing and Simulated Annealing |
+| 4 | [`TSPTW/solve.py`](TSPTW/solve.py), [`TSPTW/ablation.py`](TSPTW/ablation.py) | Hybrid CSP, annealing and Large Neighborhood Search with a multi-seed ablation study |
 
 ## Results
 
@@ -27,6 +28,8 @@ Phase 1–2 outputs and per-instance routes are in [`TSPTW/results/`](TSPTW/resu
 
 Phase 3 results include [per-instance routes and costs](TSPTW/results/phase3/instances.csv), [summary metrics](TSPTW/results/phase3/summary.json), and [CPU-time convergence curves](TSPTW/results/phase3/convergence.png). The evaluation uses seed 42 and a 2-second CPU budget per instance. The single-operator comparison uses 0.25 seconds of local search per run.
 
+Phase 4 results include [the medium ablation table](TSPTW/results/phase4/ablation_050_medium.md), [the hard ablation table](TSPTW/results/phase4/ablation_050_hard.md), [individual runs](TSPTW/results/phase4/instances.csv), and [per-seed metrics](TSPTW/results/phase4/by_seed.csv). Each instance has a 2-second CPU budget. Hybrid variants use seeds 42, 123, and 2026.
+
 ## How to run
 
 Requires Python 3.8+. Install `matplotlib` to generate the convergence plot.
@@ -38,4 +41,6 @@ python phase1.py                    # greedy heuristic
 python phase2.py --time_limit 2.0   # CSP solver
 python phase3.py --method hc --time_limit 2.0 --seed 42
 python phase3.py --method sa --time_limit 2.0 --seed 42 --plot
+python ablation.py --split 050_medium --time_limit 2.0 --seeds 42 123 2026
+python ablation.py --split 050_hard --time_limit 2.0 --seeds 42 123 2026
 ```

@@ -1,0 +1,110 @@
+{
+  "time_limit": 2.0,
+  "seeds": [
+    42,
+    123,
+    2026
+  ],
+  "solvers": {
+    "050_medium": {
+      "full": {
+        "runs": 60,
+        "solved": 60,
+        "failure_rate": 0.0,
+        "avg_cost": 1079.6332419056432,
+        "avg_gap": -13.204797590960068,
+        "avg_cpu": 2.0
+      },
+      "no_lns": {
+        "runs": 60,
+        "solved": 60,
+        "failure_rate": 0.0,
+        "avg_cost": 1082.1073623198354,
+        "avg_gap": -13.003767504536293,
+        "avg_cpu": 2.0
+      },
+      "no_fc": {
+        "runs": 60,
+        "solved": 0,
+        "failure_rate": 100.0,
+        "avg_cost": null,
+        "avg_gap": null,
+        "avg_cpu": 1.5020833333333334
+      },
+      "no_mrv": {
+        "runs": 60,
+        "solved": 60,
+        "failure_rate": 0.0,
+        "avg_cost": 1080.2805499597,
+        "avg_gap": -13.152205959778934,
+        "avg_cpu": 2.0
+      },
+      "no_local": {
+        "runs": 60,
+        "solved": 60,
+        "failure_rate": 0.0,
+        "avg_cost": 1401.6897314209295,
+        "avg_gap": 12.678759092167075,
+        "avg_cpu": 0.00859375
+      },
+      "greedy": {
+        "runs": 20,
+        "solved": 0,
+        "failure_rate": 100.0,
+        "avg_cost": null,
+        "avg_gap": null,
+        "avg_cpu": 0.0
+      }
+    },
+    "050_hard": {
+      "full": {
+        "runs": 60,
+        "solved": 60,
+        "failure_rate": 0.0,
+        "avg_cost": 1350.2588538811783,
+        "avg_gap": 5.556736495800182,
+        "avg_cpu": 2.0
+      },
+      "no_lns": {
+        "runs": 60,
+        "solved": 60,
+        "failure_rate": 0.0,
+        "avg_cost": 1350.2588538811783,
+        "avg_gap": 5.556736495800182,
+        "avg_cpu": 2.0
+      },
+      "no_fc": {
+        "runs": 60,
+        "solved": 0,
+        "failure_rate": 100.0,
+        "avg_cost": null,
+        "avg_gap": null,
+        "avg_cpu": 1.5088541666666666
+      },
+      "no_mrv": {
+        "runs": 60,
+        "solved": 60,
+        "failure_rate": 0.0,
+        "avg_cost": 1350.2588538811783,
+        "avg_gap": 5.556736495800182,
+        "avg_cpu": 2.0
+      },
+      "no_local": {
+        "runs": 60,
+        "solved": 60,
+        "failure_rate": 0.0,
+        "avg_cost": 1396.0722256163072,
+        "avg_gap": 9.176865128616699,
+        "avg_cpu": 0.0
+      },
+      "greedy": {
+        "runs": 20,
+        "solved": 6,
+        "failure_rate": 70.0,
+        "avg_cost": 1347.1418297131413,
+        "avg_gap": 8.972777221331425,
+        "avg_cpu": 0.0
+      }
+    }
+  }
+}

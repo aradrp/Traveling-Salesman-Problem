@@ -42,7 +42,62 @@ def ruin_and_recreate_lns(
     # TODO [Phase 4 - Part A]: Implement LNS Ruin-and-Recreate (or Beam Search /
     # PIP-style multi-step look-ahead pruning) to escape deep local optima.
     # =========================================================================
-    raise NotImplementedError("TODO [Phase 4]: Implement ruin_and_recreate_lns in solve.py")
+    valid, _ = is_feasible(instance, tour)
+    if not valid or destroy_size <= 0 or len(tour) <= 3:
+        return tour
+
+    distances = instance.dist_matrix
+    windows = instance.time_windows
+    customers = tour[1:-1]
+    count = min(destroy_size, len(customers))
+    mode = rng.randrange(3)
+    anchor = rng.randrange(len(customers))
+    if mode == 0:
+        removed = rng.sample(customers, count)
+    elif mode == 1:
+        removed = sorted(customers, key=lambda node: distances[customers[anchor]][node])[:count]
+    else:
+        start = min(anchor, len(customers) - count)
+        removed = customers[start:start + count]
+
+    removed_set = set(removed)
+    partial = [node for node in tour if node not in removed_set]
+    while removed:
+        # Earliest service in the prefix and latest service allowed by the suffix.
+        earliest = [windows[0][0]]
+        for previous, node in zip(partial, partial[1:]):
+            earliest.append(max(windows[node][0], earliest[-1] + distances[previous][node]))
+
+        latest = [windows[0][1]] * len(partial)
+        for index in range(len(partial) - 2, -1, -1):
+            node, following = partial[index], partial[index + 1]
+            latest[index] = min(windows[node][1], latest[index + 1] - distances[node][following])
+
+        choices = []
+        for node in removed:
+            opening, closing = windows[node]
+            insertions = []
+            for index in range(1, len(partial)):
+                previous, following = partial[index - 1], partial[index]
+                incoming, outgoing = distances[previous][node], distances[node][following]
+                service = max(opening, earliest[index - 1] + incoming)
+                if service <= closing + 1e-6 and service + outgoing <= latest[index] + 1e-6:
+                    extra = incoming + outgoing - distances[previous][following]
+                    insertions.append((extra, index))
+            if not insertions:
+                # Extra visits cannot make a node reachable earlier in a metric instance.
+                return tour
+            insertions.sort()
+            best_cost, best_index = insertions[0]
+            regret = insertions[1][0] - best_cost if len(insertions) > 1 else float("inf")
+            choices.append((-regret, best_cost, node, best_index))
+
+        _, _, node, best_index = min(choices)
+        partial.insert(best_index, node)
+        removed.remove(node)
+
+    valid, _ = is_feasible(instance, partial)
+    return partial if valid else tour
 
 
 def solve(
@@ -94,17 +149,54 @@ def solve(
         use_fc=use_fc,
         use_mrv=use_mrv,
     )
-    valid, _ = is_feasible(instance, tour)
-    if not valid:
+    valid, best_cost = is_feasible(instance, tour)
+    deadline = start_t + time_limit
+    if not valid or time.process_time() >= deadline:
         return []
 
     if not use_ls and not use_lns:
         return tour
 
-    remaining = max(0.05, time_limit - (time.process_time() - start_t))
+    remaining = deadline - time.process_time()
     if use_ls and not use_lns:
         tour, _ = simulated_annealing(instance, tour, remaining, rng)
         return tour
 
-    # When `use_lns` is enabled, combine SA + LNS (students customize this loop)
-    raise NotImplementedError("TODO [Phase 4]: Complete the hybrid SA + LNS loop in solve.py")
+    best = current = tour
+    current_cost = best_cost
+    stale = 0
+    proposals = 0
+    while len(best) > 3 and time.process_time() < deadline:
+        if use_ls and proposals % 24 == 0:
+            remaining = deadline - time.process_time()
+            fraction = 0.35 if proposals == 0 else 0.12
+            budget = min(remaining, time_limit * fraction)
+            refined, _ = simulated_annealing(instance, current, budget, rng)
+            valid, cost = is_feasible(instance, refined)
+            if valid and cost < current_cost - 1e-9 and time.process_time() < deadline:
+                current, current_cost = refined, cost
+                if cost < best_cost - 1e-9:
+                    best, best_cost = refined, cost
+                    stale = 0
+            if time.process_time() >= deadline:
+                break
+
+        size = min(len(current) - 2, 8, 3 + stale // 12 + rng.randrange(3))
+        candidate = ruin_and_recreate_lns(instance, current, size, rng)
+        proposals += 1
+        stale += 1
+        if time.process_time() >= deadline:
+            break
+        if candidate != current:
+            valid, cost = is_feasible(instance, candidate)
+            # A bounded uphill step diversifies subsequent repairs.
+            if valid and cost <= best_cost * (1.005 + 0.00025 * min(stale, 20)):
+                current, current_cost = candidate, cost
+                if cost < best_cost - 1e-9:
+                    best, best_cost = candidate, cost
+                    stale = 0
+        if stale >= 72:
+            current, current_cost = best, best_cost
+            stale = 0
+
+    return best
