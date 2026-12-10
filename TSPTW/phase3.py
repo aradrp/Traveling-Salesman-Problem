@@ -40,7 +40,9 @@ def apply_relocate(tour: List[int], i: int, j: int) -> List[int]:
     # =========================================================================
     # TODO [Phase 3 - Part A1]: Implement Relocate move returning a new tour list.
     # =========================================================================
-    raise NotImplementedError("TODO [Phase 3]: Implement apply_relocate in phase3.py")
+    neighbor = tour.copy()
+    neighbor.insert(j, neighbor.pop(i))
+    return neighbor
 
 
 def apply_swap(tour: List[int], i: int, j: int) -> List[int]:
@@ -51,7 +53,9 @@ def apply_swap(tour: List[int], i: int, j: int) -> List[int]:
     # =========================================================================
     # TODO [Phase 3 - Part A2]: Implement Swap move returning a new tour list.
     # =========================================================================
-    raise NotImplementedError("TODO [Phase 3]: Implement apply_swap in phase3.py")
+    neighbor = tour.copy()
+    neighbor[i], neighbor[j] = neighbor[j], neighbor[i]
+    return neighbor
 
 
 def apply_2opt(tour: List[int], i: int, j: int) -> List[int]:
@@ -65,7 +69,9 @@ def apply_2opt(tour: List[int], i: int, j: int) -> List[int]:
     # =========================================================================
     # TODO [Phase 3 - Part A3]: Implement 2-Opt segment reversal returning a new tour list.
     # =========================================================================
-    raise NotImplementedError("TODO [Phase 3]: Implement apply_2opt in phase3.py")
+    neighbor = tour.copy()
+    neighbor[i:j + 1] = reversed(neighbor[i:j + 1])
+    return neighbor
 
 
 def generate_random_neighbor(tour: List[int], rng: random.Random) -> List[int]:
@@ -76,7 +82,21 @@ def generate_random_neighbor(tour: List[int], rng: random.Random) -> List[int]:
     # TODO [Phase 3 - Part A4]: Sample operator and valid indices (1 .. len(tour)-2)
     # and return the candidate neighbor tour.
     # =========================================================================
-    raise NotImplementedError("TODO [Phase 3]: Implement generate_random_neighbor in phase3.py")
+    last_customer = len(tour) - 2
+    if last_customer < 2:
+        return tour.copy()
+
+    operator = rng.randrange(3)
+    if operator == 2 and rng.random() < 0.75:
+        i = rng.randrange(1, last_customer)
+        j = rng.randint(i + 1, min(last_customer, i + 5))
+    else:
+        i, j = rng.sample(range(1, last_customer + 1), 2)
+    if operator == 0:
+        return apply_relocate(tour, i, j)
+    if operator == 1:
+        return apply_swap(tour, i, j)
+    return apply_2opt(tour, min(i, j), max(i, j))
 
 
 # =============================================================================
@@ -104,7 +124,32 @@ def hill_climbing(
     # Hint: Track CPU time using `start_time = time.process_time()` and stop
     #       when `time.process_time() - start_time >= time_limit`.
     # =========================================================================
-    raise NotImplementedError("TODO [Phase 3]: Implement hill_climbing in phase3.py")
+    start_time = time.process_time()
+    feasible, best_cost = is_feasible(instance, initial_tour)
+    if not feasible:
+        return [], []
+
+    best_tour = initial_tour.copy()
+    history = [(0.0, best_cost)] if track_history else []
+    if len(initial_tour) <= 3:
+        return best_tour, history
+
+    deadline = start_time + time_limit
+    while time.process_time() < deadline:
+        candidate = generate_random_neighbor(best_tour, rng)
+        valid, cost = is_feasible(instance, candidate)
+        if not valid or cost >= best_cost - 1e-9:
+            continue
+        now = time.process_time()
+        if now >= deadline:
+            break
+        best_tour, best_cost = candidate, cost
+        if track_history:
+            history.append((now - start_time, best_cost))
+
+    if track_history:
+        history.append((max(0.0, min(time_limit, time.process_time() - start_time)), best_cost))
+    return best_tour, history
 
 
 def simulated_annealing(
@@ -135,7 +180,62 @@ def simulated_annealing(
     # Hint: Track CPU time using `start_time = time.process_time()` and stop
     #       when `time.process_time() - start_time >= time_limit`.
     # =========================================================================
-    raise NotImplementedError("TODO [Phase 3]: Implement simulated_annealing in phase3.py")
+    start_time = time.process_time()
+    feasible, best_cost = is_feasible(instance, initial_tour)
+    if not feasible:
+        return [], []
+
+    best_tour = initial_tour.copy()
+    history = [(0.0, best_cost)] if track_history else []
+    if len(initial_tour) <= 3 or time_limit <= 0:
+        return best_tour, history
+
+    deadline = start_time + time_limit
+    warm_budget = max(0.0, time_limit * 0.12 - (time.process_time() - start_time))
+    warm_tour, warm_history = hill_climbing(instance, best_tour, warm_budget, rng, track_history)
+    warm_cost = compute_tour_cost(instance, warm_tour)
+    if warm_cost < best_cost:
+        best_tour, best_cost = warm_tour, warm_cost
+    if track_history:
+        previous_cost = history[-1][1]
+        for elapsed, cost in warm_history[1:]:
+            if cost < previous_cost:
+                history.append((elapsed, cost))
+                previous_cost = cost
+
+    current_tour, current_cost = best_tour, best_cost
+    temperature = max(t_min, t_init)
+    proposal_count = 0
+    reheats = 0
+    last_improvement = 0
+    while time.process_time() < deadline:
+        candidate = generate_random_neighbor(current_tour, rng)
+        proposal_count += 1
+        valid, cost = is_feasible(instance, candidate)
+        if valid:
+            delta = cost - current_cost
+            if delta <= 0 or rng.random() < math.exp(-delta / temperature):
+                current_tour, current_cost = candidate, cost
+                if cost < best_cost - 1e-9:
+                    now = time.process_time()
+                    if now >= deadline:
+                        break
+                    best_tour, best_cost = candidate, cost
+                    last_improvement = proposal_count
+                    if track_history:
+                        history.append((now - start_time, best_cost))
+
+        if proposal_count - last_improvement >= 4096:
+            reheats += 1
+            current_tour, current_cost = best_tour, best_cost
+            temperature = max(t_min, t_init / (1 + 2 * reheats))
+            last_improvement = proposal_count
+        elif proposal_count % 8 == 0:
+            temperature = max(t_min, temperature * alpha)
+
+    if track_history:
+        history.append((min(time_limit, time.process_time() - start_time), best_cost))
+    return best_tour, history
 
 
 def plot_convergence(
